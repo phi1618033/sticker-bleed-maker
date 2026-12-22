@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'sticker-bleed-v1', WORK = 1600;
-const fields = ['width', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'dx', 'dy'];
+const fields = ['width', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'pdfColor', 'dx', 'dy'];
 const get = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value, set = (i, v) => $(i).type === 'checkbox' ? $(i).checked = v : $(i).value = v;
 const defaults = Object.fromEntries(fields.map(i => [i, get(i)]));
 const worker = new Worker(URL.createObjectURL(new Blob([`(${engine})()`], { type: 'text/javascript' })));
@@ -161,7 +161,7 @@ $('bleedOn').onclick = () => { bleedOn = !bleedOn; $('bleedOn').setAttribute('ar
 
 // ---- Settings
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map(i => [i, get(i)])))); } catch {} };
-for (const i of fields) $(i).addEventListener('input', () => { labels(); save(); if (i === 'showLine' || i === 'dx' || i === 'dy') redraw(); else if (i !== 'spot') ask(); });
+for (const i of fields) $(i).addEventListener('input', () => { labels(); save(); if (i === 'showLine' || i === 'dx' || i === 'dy') redraw(); else if (i !== 'spot' && i !== 'pdfColor') ask(); });
 $('reset').onclick = () => { for (const i of fields) set(i, defaults[i]); labels(); save(); ask(); };
 
 // ---- Files in
@@ -180,7 +180,9 @@ async function out(ext, build) {
   if (!res.paths.length) return say('There is no cut line to save.');
   const all = ['sPdf', 'sPng', 'sSvg']; all.forEach(i => $(i).disabled = true); say('Preparing file…');
   try {
-    const data = await build(), filename = `${name}-${ext === 'svg' ? 'cutline' : 'bleed'}.${ext}`;
+    const kind = ext === 'svg' ? 'cutline' : ext === 'pdf' && $('pdfColor').value === 'cmyk' ? 'bleed-cmyk' : 'bleed', filename = `${name}-${kind}.${ext}`;
+    await new Promise(r => setTimeout(r, 30)); // let the message paint before the heavy work
+    const data = await build();
     if (dl) { const d = await dl; if (!d) throw new Error('saving is not available in this view. Open the page signed in to Claude'); await d.save({ filename, data }); }
     else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
     say(`${filename} is ready.`);
@@ -189,7 +191,7 @@ async function out(ext, build) {
 }
 const spot = () => $('spot').value.trim() || 'CutContour';
 $('sPng').onclick = () => out('png', () => Export.png(compose(1 / res.s), res.ppm / res.s));
-$('sPdf').onclick = () => out('pdf', () => Export.pdf(compose(1 / res.s), res.paths, res.w, res.h, 1 / res.ppm, spot()));
+$('sPdf').onclick = () => out('pdf', async () => Export.pdf(compose(1 / res.s), res.paths, res.w, res.h, 1 / res.ppm, spot(), $('pdfColor').value === 'cmyk'));
 $('sSvg').onclick = () => out('svg', async () => Export.svg(res.paths, res.w, res.h, 1 / res.ppm, spot()));
 
 labels(); load(window.SAMPLE, 'cat.png');

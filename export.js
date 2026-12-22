@@ -21,22 +21,22 @@ const Export = (() => {
 
   const deflate = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 
-  async function pdf(canvas, paths, w, h, mmPerPx, name) {
+  async function pdf(canvas, paths, w, h, mmPerPx, name, cmyk) {
     const pt = 72 / 25.4, W = w * mmPerPx * pt, H = h * mmPerPx * pt, k = mmPerPx * pt, cw = canvas.width, ch = canvas.height;
-    const data = canvas.getContext('2d').getImageData(0, 0, cw, ch).data, n = cw * ch, rgb = new Uint8Array(n * 3), al = new Uint8Array(n);
-    for (let i = 0; i < n; i++) { rgb[i * 3] = data[i * 4]; rgb[i * 3 + 1] = data[i * 4 + 1]; rgb[i * 3 + 2] = data[i * 4 + 2]; al[i] = data[i * 4 + 3]; }
+    const data = canvas.getContext('2d').getImageData(0, 0, cw, ch).data, n = cw * ch, ink = cmyk ? Cmyk.convert(data) : new Uint8Array(n * 3), al = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { if (!cmyk) { ink[i * 3] = data[i * 4]; ink[i * 3 + 1] = data[i * 4 + 1]; ink[i * 3 + 2] = data[i * 4 + 2]; } al[i] = data[i * 4 + 3]; }
     const spot = [...new TextEncoder().encode(name)].map(c => /[\w-]/.test(String.fromCharCode(c)) ? String.fromCharCode(c) : '#' + c.toString(16).padStart(2, '0')).join('');
     const line = paths.map(p => p.map((q, i) => `${(q[0] * k).toFixed(3)} ${(H - q[1] * k).toFixed(3)} ${i ? 'l' : 'm'}`).join('\n') + '\nh').join('\n');
     const enc = s => new TextEncoder().encode(s), parts = [], off = []; let len = 0;
     const put = x => { x = typeof x === 'string' ? enc(x) : x; parts.push(x); len += x.length; };
     const obj = (dict, stream) => { off.push(len); put(`${off.length} 0 obj\n`); if (stream) { put(`<<${dict}/Length ${stream.length}>>\nstream\n`); put(stream); put('\nendstream'); } else put(`<<${dict}>>`); put('\nendobj\n'); };
     put('%PDF-1.4\n%'); put(new Uint8Array([226, 227, 207, 211, 10]));
-    obj('/Type/Catalog/Pages 2 0 R');
+    obj('/Type/Catalog/Pages 2 0 R' + (cmyk ? '/OutputIntents[<</Type/OutputIntent/S/GTS_PDFX/OutputConditionIdentifier(FOGRA39)/RegistryName(http://www.color.org)/Info(Coated FOGRA39)>>]' : ''));
     obj('/Type/Pages/Kids[3 0 R]/Count 1');
-    obj(`/Type/Page/Parent 2 0 R/MediaBox[0 0 ${W.toFixed(3)} ${H.toFixed(3)}]/Contents 4 0 R/Resources<</XObject<</Im 5 0 R>>/ExtGState<</Op<</OP true/op true/OPM 1>>>>/ColorSpace<</Cut[/Separation/${spot}/DeviceCMYK<</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 1 0 0]/N 1>>]>>>>`);
+    obj(`/Type/Page/Parent 2 0 R/MediaBox[0 0 ${W.toFixed(3)} ${H.toFixed(3)}]${cmyk ? '/Group<</S/Transparency/CS/DeviceCMYK>>' : ''}/Contents 4 0 R/Resources<</XObject<</Im 5 0 R>>/ExtGState<</Op<</OP true/op true/OPM 1>>>>/ColorSpace<</Cut[/Separation/${spot}/DeviceCMYK<</FunctionType 2/Domain[0 1]/C0[0 0 0 0]/C1[0 1 0 0]/N 1>>]>>>>`);
     obj('/Filter/FlateDecode', await deflate(enc(`q ${W.toFixed(3)} 0 0 ${H.toFixed(3)} 0 0 cm /Im Do Q\nq /Op gs /Cut CS 1 SCN 0.25 w\n${line}\nS Q`)));
     const im = `/Type/XObject/Subtype/Image/Width ${cw}/Height ${ch}/BitsPerComponent 8/Filter/FlateDecode`;
-    obj(im + '/ColorSpace/DeviceRGB/SMask 6 0 R', await deflate(rgb));
+    obj(im + `/ColorSpace/${cmyk ? 'DeviceCMYK' : 'DeviceRGB'}/SMask 6 0 R`, await deflate(ink));
     obj(im + '/ColorSpace/DeviceGray', await deflate(al));
     const x = len;
     put(`xref\n0 7\n0000000000 65535 f \n${off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size 7/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);

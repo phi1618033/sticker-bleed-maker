@@ -6,7 +6,7 @@ Adds a multicolored bleed around a transparent image by extending the artwork's 
 
 - Adjustable bleed, cut line offset, smoothing, color blending and hole handling
 - Cut test: drag the sticker to simulate blade drift and see whether white shows
-- Saves a PDF with a spot-color cut line, a PNG with bleed, and a cut line SVG, all on the same page size
+- Saves an RGB or CMYK (FOGRA39 coated) PDF with a spot-color cut line, a PNG with bleed, and a cut line SVG, all on the same page size
 - Runs entirely in the browser. Images are never uploaded.
 
 ## Run it
@@ -19,6 +19,7 @@ Use the [live site](https://phi1618033.github.io/sticker-bleed-maker/), or downl
 - `app.js`: interface, preview and settings
 - `engine.js`: bleed and cut line calculation, run in a Web Worker
 - `export.js`: PDF, PNG and SVG writers
+- `cmyk.js`: sRGB to CMYK conversion table, sampled from the FOGRA39L Coated ICC profile
 - `sample.js`: the example artwork shown on load
 
 ## License
