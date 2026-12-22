@@ -1,1 +1,20 @@
-# sticker-bleed-maker
+# Sticker bleed maker
+
+Adds a multicolored bleed around a transparent image by extending the artwork's own edge colors outward, so a slightly misaligned cut shows no white slivers.
+
+- Adjustable bleed, cut line offset, smoothing, color blending and hole handling
+- Cut test: drag the sticker to simulate blade drift and see whether white shows
+- Saves a PDF with a spot-color cut line, a PNG with bleed, and a cut line SVG, all on the same page size
+- Runs entirely in the browser. Images are never uploaded.
+
+## Run it
+
+Open `index.html` in a browser. There is no build step and nothing to install.
+
+## Files
+
+- `index.html`: page and styles
+- `app.js`: interface, preview and settings
+- `engine.js`: bleed and cut line calculation, run in a Web Worker
+- `export.js`: PDF, PNG and SVG writers
+- `sample.js`: the example artwork shown on load
