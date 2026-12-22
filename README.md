@@ -18,3 +18,7 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 - `engine.js`: bleed and cut line calculation, run in a Web Worker
 - `export.js`: PDF, PNG and SVG writers
 - `sample.js`: the example artwork shown on load
+
+## License
+
+[MIT](LICENSE)
