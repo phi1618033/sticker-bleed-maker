@@ -1,5 +1,7 @@
 # Sticker bleed maker
 
+**[Open the live site](https://phi1618033.github.io/sticker-bleed-maker/)**
+
 Adds a multicolored bleed around a transparent image by extending the artwork's own edge colors outward, so a slightly misaligned cut shows no white slivers.
 
 - Adjustable bleed, cut line offset, smoothing, color blending and hole handling
@@ -9,7 +11,7 @@ Adds a multicolored bleed around a transparent image by extending the artwork's 
 
 ## Run it
 
-Open `index.html` in a browser. There is no build step and nothing to install.
+Use the [live site](https://phi1618033.github.io/sticker-bleed-maker/), or download the repository and open `index.html` in a browser. There is no build step and nothing to install.
 
 ## Files
 
