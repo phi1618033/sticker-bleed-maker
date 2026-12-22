@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'sticker-bleed-v1', WORK = 1600;
-const fields = ['width', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'pdfColor', 'dx', 'dy'];
+const fields = ['width', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'pdfColor', 'outDpi', 'customDpi', 'dx', 'dy'];
 const get = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value, set = (i, v) => $(i).type === 'checkbox' ? $(i).checked = v : $(i).value = v;
 const defaults = Object.fromEntries(fields.map(i => [i, get(i)]));
 const worker = new Worker(URL.createObjectURL(new Blob([`(${engine})()`], { type: 'text/javascript' })));
@@ -12,12 +12,28 @@ try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const i of f
 
 const num = i => parseFloat($(i).value) || 0;
 const widthMm = () => Math.min(2000, Math.max(5, num('width') || 80));
+// Space around the artwork, in mm, that holds the bleed and any border.
+const padding = () => num('bleed') + Math.max(0, num('offset')) + num('smooth') + .6;
+const imageDpi = () => art.width / widthMm() * 25.4;
+const outDpi = () => { const v = $('outDpi').value; return v === 'image' ? imageDpi() : v === 'custom' ? Math.min(2400, Math.max(36, num('customDpi') || 300)) : +v; };
+// Browsers fail on very large canvases, so a chosen resolution is limited. Returns the highest usable dpi.
+const MAXPX = 5e7, MAXSIDE = 12000;
+const sheet = () => res ? [res.w / res.ppm, res.h / res.ppm] : [widthMm() + 2 * padding(), widthMm() * art.height / art.width + 2 * padding()];
+const maxDpi = () => { const [w, h] = sheet(); return Math.floor(25.4 * Math.min(Math.sqrt(MAXPX / (w * h)), MAXSIDE / Math.max(w, h))); };
+const tooBig = () => $('outDpi').value !== 'image' && outDpi() > maxDpi();
+function outLabel() {
+  $('customRow').hidden = $('outDpi').value !== 'custom';
+  const d = outDpi(), own = imageDpi(), [w, h] = sheet().map(v => Math.round(v * d / 25.4));
+  $('outInfo').textContent = tooBig() ? `Too large for a browser at this sticker size. Use ${maxDpi()} dpi or less.`
+    : `${w} × ${h} pixels at ${Math.round(d)} dpi. ` + (d > own * 1.02 ? `Your image has ${Math.round(own)} dpi, so this enlarges it without adding detail.` : d < own * .98 ? `Reduced from the image's ${Math.round(own)} dpi.` : 'No resampling.');
+}
 function labels() {
   for (const i of ['bleed', 'soften', 'inset', 'offset', 'smooth', 'dx', 'dy']) $(i + 'O').textContent = num(i).toFixed(1) + ' mm';
   $('thresholdO').textContent = num('threshold') + '%';
   if (!art) return;
-  const dpi = Math.round(art.width / widthMm() * 25.4);
+  const dpi = Math.round(imageDpi());
   $('dpi').textContent = `${Math.round(widthMm() * art.height / art.width)} mm tall, ${dpi} dpi. ` + (dpi < 150 ? 'This will look soft in print. Use a larger image or a smaller sticker.' : dpi < 250 ? 'Good enough for most stickers. 300 dpi is ideal.' : 'Sharp enough for print.');
+  outLabel();
 }
 
 // ---- Loading
@@ -60,7 +76,7 @@ const ask = () => { clearTimeout(timer); timer = setTimeout(compute, 40); };
 function compute() {
   if (!art) return; if (busy) { dirty = true; return; }
   const mm = widthMm(), bleed = num('bleed'), offset = num('offset'), smooth = num('smooth');
-  const padMm = bleed + Math.max(0, offset) + smooth + .6, longest = Math.max(art.width, art.height);
+  const padMm = padding(), longest = Math.max(art.width, art.height);
   const s = Math.min(1, WORK / (longest * (1 + 2 * padMm / mm))), aw = Math.max(1, Math.round(art.width * s)), ah = Math.max(1, Math.round(art.height * s));
   const ppm = aw / mm, pad = Math.ceil(padMm * ppm) + 3, w = aw + 2 * pad, h = ah + 2 * pad;
   const c = make(w, h), x = ctxOf(c); x.imageSmoothingQuality = 'high'; x.drawImage(art, pad, pad, aw, ah);
@@ -81,6 +97,7 @@ worker.onmessage = ({ data: r }) => {
   res.full = compose(1); res.plain = compose(1, false);
   const alpha = c => { const d = ctxOf(c).getImageData(0, 0, r.w, r.h).data, a = new Uint8Array(r.w * r.h); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 127 || r.skip[i]; return a; };
   res.cover = [alpha(res.plain), alpha(res.full)];
+  outLabel();
   draw();
 };
 // Artwork over bleed, at k times the working resolution.
@@ -161,7 +178,7 @@ $('bleedOn').onclick = () => { bleedOn = !bleedOn; $('bleedOn').setAttribute('ar
 
 // ---- Settings
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map(i => [i, get(i)])))); } catch {} };
-for (const i of fields) $(i).addEventListener('input', () => { labels(); save(); if (i === 'showLine' || i === 'dx' || i === 'dy') redraw(); else if (i !== 'spot' && i !== 'pdfColor') ask(); });
+for (const i of fields) $(i).addEventListener('input', () => { labels(); save(); if (i === 'showLine' || i === 'dx' || i === 'dy') redraw(); else if (!['spot', 'pdfColor', 'outDpi', 'customDpi'].includes(i)) ask(); });
 $('reset').onclick = () => { for (const i of fields) set(i, defaults[i]); labels(); save(); ask(); };
 
 // ---- Files in
@@ -190,8 +207,17 @@ async function out(ext, build) {
   all.forEach(i => $(i).disabled = false);
 }
 const spot = () => $('spot').value.trim() || 'CutContour';
-$('sPng').onclick = () => out('png', () => Export.png(compose(1 / res.s), res.ppm / res.s));
-$('sPdf').onclick = () => out('pdf', async () => Export.pdf(compose(1 / res.s), res.paths, res.w, res.h, 1 / res.ppm, spot(), $('pdfColor').value === 'cmyk'));
+// Scale from the working grid to the chosen resolution.
+const raster = () => {
+  if (tooBig()) throw new Error(`${Math.round(outDpi())} dpi is too large at this size. Use ${maxDpi()} dpi or less`);
+  const own = 1 / res.s, k = $('outDpi').value === 'image' ? own : outDpi() / 25.4 / res.ppm;
+  if (k <= own) return compose(k);
+  // Enlarge the finished image, so fringe pixels are already gone before anything is interpolated.
+  const c = make(Math.round(res.w * k), Math.round(res.h * k)), x = ctxOf(c); x.imageSmoothingQuality = 'high'; x.drawImage(compose(own), 0, 0, c.width, c.height);
+  return c;
+};
+$('sPng').onclick = () => out('png', async () => Export.png(raster(), outDpi() / 25.4));
+$('sPdf').onclick = () => out('pdf', async () => Export.pdf(raster(), res.paths, res.w, res.h, 1 / res.ppm, spot(), $('pdfColor').value === 'cmyk'));
 $('sSvg').onclick = () => out('svg', async () => Export.svg(res.paths, res.w, res.h, 1 / res.ppm, spot()));
 
 labels(); load(window.SAMPLE, 'cat.png');
