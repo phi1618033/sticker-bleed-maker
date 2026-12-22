@@ -1,4 +1,4 @@
-// File writers: PNG with print resolution, cut-line SVG, and a PDF with a spot-colour cut path.
+// File writers: PNG with print resolution, SVG (cut line, with or without the embedded bitmap), and a PDF with a spot-colour cut path.
 const Export = (() => {
   const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
   const crc = b => { let c = ~0; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
@@ -14,9 +14,13 @@ const Export = (() => {
 
   const d = (paths, k, fy = y => y) => paths.map(p => 'M' + p.map(q => (q[0] * k).toFixed(3) + ' ' + fy(q[1] * k).toFixed(3)).join('L') + 'Z').join('');
 
-  function svg(paths, w, h, mmPerPx, name) {
-    const W = (w * mmPerPx).toFixed(3), H = (h * mmPerPx).toFixed(3), id = name.replace(/[^\w-]/g, '_');
-    return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><g id="${id}"><path d="${d(paths, mmPerPx)}" fill="none" stroke="#ec008c" stroke-width="0.1"/></g></svg>`], { type: 'image/svg+xml' });
+  const dataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+
+  // With a bitmap, artwork and cut line are separate named layers. xlink:href is what older design and cutting apps read.
+  async function svg(paths, w, h, mmPerPx, name, bitmap) {
+    const W = (w * mmPerPx).toFixed(3), H = (h * mmPerPx).toFixed(3), id = name.replace(/[^\w-]/g, '_').replace(/^(?![A-Za-z_])/, '_');
+    const image = bitmap ? `<g id="Artwork"><image x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" xlink:href="${await dataUrl(bitmap)}"/></g>` : '';
+    return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">${image}<g id="${id}"><path d="${d(paths, mmPerPx)}" fill="none" stroke="#ec008c" stroke-width="0.1"/></g></svg>`], { type: 'image/svg+xml' });
   }
 
   const deflate = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());

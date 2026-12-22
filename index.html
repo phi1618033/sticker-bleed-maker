@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sticker bleed maker</title>
-<meta name="claude:search" content="A sticker prepress tool that adds a multicolored bleed around a transparent PNG by extending the artwork's own edge colors outward, so a slightly misaligned cut shows no white slivers. Drop in an image, set size, bleed and cut line, drag a simulated blade to test it, then save a print PDF, PNG or cut line SVG. Shows the sticker on a periwinkle cutting mat. Also: bleed generator, die-cut contour maker, offset path, cut line tool.">
+<meta name="claude:search" content="A sticker prepress tool that adds a multicolored bleed around a transparent PNG by extending the artwork's own edge colors outward, so a slightly misaligned cut shows no white slivers. Drop in an image, set size, bleed and cut line, drag a simulated blade to test it, then save a print PDF, SVG, PNG or cut line. Shows the sticker on a periwinkle cutting mat. Also: bleed generator, die-cut contour maker, offset path, cut line tool.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600&display=swap">
 <style>
 :root{color-scheme:light dark;--mat:light-dark(#8d92c6,#3a3e68);--line:light-dark(#a0a4d2,#484c7a);--bg:light-dark(#fff,#15172b);--ink:light-dark(#15172b,#f4f1ea);--soft:light-dark(#5b5d74,#b5b5cb);--rule:light-dark(#dcdce8,#33365a);--btn:light-dark(#15172b,#f0877b);--btnink:light-dark(#fff,#15172b);--hot:light-dark(#c4392f,#ff9b8f)}
@@ -39,7 +39,7 @@ label{display:block}
 .row input[type=number]{width:112px;text-align:right}.row input[type=text],.row select{width:170px}
 .tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--btn);margin:0}
 small{display:block;grid-column:1/-1;font-size:14px;color:var(--soft);line-height:1.35}input[type=number]+small,select+small{margin-top:8px}
-.saves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.saves .main{grid-column:1/-1}
+.saves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.saves .main,#sCut{grid-column:1/-1}.saves button{padding:0 8px}
 #note{background:#f0877b;color:#15172b;padding:12px 14px;border-radius:12px;margin-top:16px}#note button{margin-top:8px;background:#15172b;color:#fff;border:0}
 #msg{min-height:1.4em;margin:8px 0 0;font-size:15px}
 @media(max-width:820px){html,body{height:auto}body{display:block}header{padding-inline:16px}#stage{position:sticky;top:env(safe-area-inset-top,0px);height:50vh;height:50svh;min-height:280px;z-index:1}aside{overflow:visible;border:0;padding-inline:16px}}
@@ -67,11 +67,11 @@ small{display:block;grid-column:1/-1;font-size:14px;color:var(--soft);line-heigh
 <div class="row"><label for="threshold">Ignore pixels fainter than</label><output id="thresholdO"></output><input id="threshold" type="range" min="2" max="98" step="1" value="50"></div>
 <div class="row"><label for="holes">Holes in the artwork</label><select id="holes"><option value="cut">Cut out</option><option value="leave">Leave uncut</option><option value="fill">Fill with color</option></select></div>
 <label class="tick"><input id="showLine" type="checkbox" checked>Show cut line in preview</label></section>
-<section><h2>Save</h2><div class="row"><label for="outDpi">PDF and PNG resolution</label><select id="outDpi"><option value="image">Same as image</option><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="custom">Custom</option></select></div>
+<section><h2>Save</h2><div class="row"><label for="outDpi">Export resolution</label><select id="outDpi"><option value="image">Same as image</option><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="custom">Custom</option></select></div>
 <div class="row" id="customRow" hidden><label for="customDpi">Custom dpi</label><input id="customDpi" type="number" min="36" max="2400" step="1" value="300"></div>
-<div class="row"><small id="outInfo"></small></div><div class="row"><label for="pdfColor">PDF color</label><select id="pdfColor"><option value="rgb">RGB</option><option value="cmyk">CMYK (coated)</option></select><small>CMYK is converted for coated paper (FOGRA39), and bright colors print duller. PNG is always RGB. If your printer has no preference, use RGB.</small></div><div class="row"><label for="spot">Cut line spot color name</label><input id="spot" type="text" value="CutContour" maxlength="40"></div>
-<div class="saves"><button class="main" id="sPdf">PDF with cut line</button><button id="sPng">PNG with bleed</button><button id="sSvg">Cut line SVG</button></div><p id="msg" role="status"></p>
-<small>All three share the same page size, so they line up. Your image is processed in this browser and never uploaded.</small></section>
+<div class="row"><small id="outInfo"></small></div><div class="row"><label for="pdfColor">PDF color</label><select id="pdfColor"><option value="rgb">RGB</option><option value="cmyk">CMYK (coated)</option></select><small>CMYK is converted for coated paper (FOGRA39), and bright colors print duller. PNG and SVG are always RGB. If your printer has no preference, use RGB.</small></div><div class="row"><label for="spot">Cut line spot color name</label><input id="spot" type="text" value="CutContour" maxlength="40"></div>
+<div class="saves"><button class="main" id="sPdf">PDF with cut line</button><button id="sSvg">SVG with cut line</button><button id="sPng">PNG with bleed</button><button id="sCut">Cut line only (SVG)</button></div><p id="msg" role="status"></p>
+<small>The SVG holds the artwork as a bitmap, with the cut line on its own layer. All files share the same page size, so they line up. Your image is processed in this browser and never uploaded.</small></section>
 </aside>
 <script src="sample.js"></script><script src="engine.js"></script><script src="cmyk.js"></script><script src="export.js"></script><script src="app.js"></script>
 </body></html>

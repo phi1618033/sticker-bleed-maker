@@ -192,12 +192,13 @@ addEventListener('paste', e => take([...e.clipboardData.files].find(f => f.type.
 // ---- Files out
 const say = t => { $('msg').textContent = t; };
 const dl = window.claude?.use ? window.claude.use('downloads') : null;
-async function out(ext, build) {
+async function out(ext, build, kind = 'bleed') {
   if (!res || busy || dirty) return say('Still working. Try again in a moment.');
   if (!res.paths.length) return say('There is no cut line to save.');
-  const all = ['sPdf', 'sPng', 'sSvg']; all.forEach(i => $(i).disabled = true); say('Preparing file…');
+  const all = ['sPdf', 'sPng', 'sSvg', 'sCut']; all.forEach(i => $(i).disabled = true); say('Preparing file…');
   try {
-    const kind = ext === 'svg' ? 'cutline' : ext === 'pdf' && $('pdfColor').value === 'cmyk' ? 'bleed-cmyk' : 'bleed', filename = `${name}-${kind}.${ext}`;
+    if (ext === 'pdf' && $('pdfColor').value === 'cmyk') kind = 'bleed-cmyk';
+    const filename = `${name}-${kind}.${ext}`;
     await new Promise(r => setTimeout(r, 30)); // let the message paint before the heavy work
     const data = await build();
     if (dl) { const d = await dl; if (!d) throw new Error('saving is not available in this view. Open the page signed in to Claude'); await d.save({ filename, data }); }
@@ -216,9 +217,12 @@ const raster = () => {
   const c = make(Math.round(res.w * k), Math.round(res.h * k)), x = ctxOf(c); x.imageSmoothingQuality = 'high'; x.drawImage(compose(own), 0, 0, c.width, c.height);
   return c;
 };
-$('sPng').onclick = () => out('png', async () => Export.png(raster(), outDpi() / 25.4));
+const pngFile = async () => Export.png(raster(), outDpi() / 25.4);
+$('sPng').onclick = () => out('png', pngFile);
 $('sPdf').onclick = () => out('pdf', async () => Export.pdf(raster(), res.paths, res.w, res.h, 1 / res.ppm, spot(), $('pdfColor').value === 'cmyk'));
-$('sSvg').onclick = () => out('svg', async () => Export.svg(res.paths, res.w, res.h, 1 / res.ppm, spot()));
+const svgFile = bitmap => Export.svg(res.paths, res.w, res.h, 1 / res.ppm, spot(), bitmap);
+$('sSvg').onclick = () => out('svg', async () => svgFile(await pngFile()));
+$('sCut').onclick = () => out('svg', () => svgFile(), 'cutline');
 
 labels(); load(window.SAMPLE, 'cat.png');
 }

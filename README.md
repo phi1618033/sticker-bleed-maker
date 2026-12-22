@@ -6,7 +6,7 @@ Adds a multicolored bleed around a transparent image by extending the artwork's 
 
 - Adjustable bleed, cut line offset, smoothing, color blending and hole handling
 - Cut test: drag the sticker to simulate blade drift and see whether white shows
-- Saves an RGB or CMYK (FOGRA39 coated) PDF with a spot-color cut line, a PNG with bleed, and a cut line SVG, all on the same page size
+- Saves an RGB or CMYK (FOGRA39 coated) PDF with a spot-color cut line, an SVG with the bleed artwork embedded as a bitmap and the cut line on its own layer, a PNG with bleed, and a cut line SVG, all on the same page size
 - Export resolution: the image's own, 150, 300 or 600 dpi, or a custom value
 - Runs entirely in the browser. Images are never uploaded.
 
