@@ -39,6 +39,7 @@ label{display:block}
 .row input[type=number]{width:112px;text-align:right}.row input[type=text],.row select{width:170px}
 .tick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--btn);margin:0}
 small{display:block;grid-column:1/-1;font-size:14px;color:var(--soft);line-height:1.35}input[type=number]+small,select+small{margin-top:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}.pair input{width:100%;margin-top:4px}
 .saves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.saves .main,#sCut{grid-column:1/-1}.saves button{padding:0 8px}
 #note{background:#f0877b;color:#15172b;padding:12px 14px;border-radius:12px;margin-top:16px}#note button{margin-top:8px;background:#15172b;color:#fff;border:0}
 #msg{min-height:1.4em;margin:8px 0 0;font-size:15px}
@@ -55,7 +56,7 @@ small{display:block;grid-column:1/-1;font-size:14px;color:var(--soft);line-heigh
 <section id="blade" hidden><h2>Blade drift</h2><small>Drag the sticker in the preview, or use the sliders, to see what a misaligned cutter would do.</small>
 <div class="row"><label for="dx">Sideways</label><output id="dxO"></output><input id="dx" type="range" min="-4" max="4" step="0.1" value="1"></div>
 <div class="row"><label for="dy">Up and down</label><output id="dyO"></output><input id="dy" type="range" min="-4" max="4" step="0.1" value="0.6"></div></section>
-<section><h2>Size</h2><div class="row"><label for="width">Artwork width, mm</label><input id="width" type="number" min="5" max="2000" step="1" value="80"><small id="dpi"></small></div></section>
+<section><h2>Size</h2><div class="pair"><label for="width">Width, mm<input id="width" type="number" min="5" max="2000" step="any" value="80"></label><label for="imgDpi">DPI<input id="imgDpi" type="number" min="20" max="2400" step="any"></label></div><input id="sizeBy" type="hidden" value="width"><small id="dpi"></small></section>
 <section><h2>Bleed</h2>
 <div class="row"><label for="bleed">Bleed past the cut line</label><output id="bleedO"></output><input id="bleed" type="range" min="0" max="8" step="0.1" value="2"></div>
 <div class="row"><label for="mode">Colors</label><select id="mode"><option value="extend">Extend the edge</option><option value="mirror">Mirror artwork</option></select></div>

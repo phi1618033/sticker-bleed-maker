@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id), KEY = 'sticker-bleed-v1', WORK = 1600;
-const fields = ['width', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'pdfColor', 'outDpi', 'customDpi', 'dx', 'dy'];
+const fields = ['width', 'imgDpi', 'sizeBy', 'bleed', 'mode', 'soften', 'inset', 'offset', 'smooth', 'threshold', 'holes', 'showLine', 'spot', 'pdfColor', 'outDpi', 'customDpi', 'dx', 'dy'];
 const get = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value, set = (i, v) => $(i).type === 'checkbox' ? $(i).checked = v : $(i).value = v;
 const defaults = Object.fromEntries(fields.map(i => [i, get(i)]));
 const worker = new Worker(URL.createObjectURL(new Blob([`(${engine})()`], { type: 'text/javascript' })));
@@ -11,7 +11,11 @@ let art = null, name = 'cat', res = null, tab = 'print', bleedOn = true, zoom = 
 try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const i of fields) if (i in s) set(i, s[i]); } catch {}
 
 const num = i => parseFloat($(i).value) || 0;
-const widthMm = () => Math.min(2000, Math.max(5, num('width') || 80));
+// Size is set by width or by dpi, whichever was edited last. While a dpi is being typed, tiny values are ignored.
+const byDpi = () => $('sizeBy').value === 'dpi' && num('imgDpi') >= 20;
+const widthMm = () => Math.min(2000, Math.max(5, byDpi() && art ? sourcePx() / num('imgDpi') * 25.4 : num('width') || 80));
+// Pixels across the artwork in the file itself, even if a huge image was reduced on loading.
+const sourcePx = () => art.width / (art.scale || 1);
 // Space around the artwork, in mm, that holds the bleed and any border.
 const padding = () => num('bleed') + Math.max(0, num('offset')) + num('smooth') + .6;
 const imageDpi = () => art.width / widthMm() * 25.4;
@@ -25,14 +29,15 @@ function outLabel() {
   $('customRow').hidden = $('outDpi').value !== 'custom';
   const d = outDpi(), own = imageDpi(), [w, h] = sheet().map(v => Math.round(v * d / 25.4));
   $('outInfo').textContent = tooBig() ? `Too large for a browser at this sticker size. Use ${maxDpi()} dpi or less.`
-    : `${w} × ${h} pixels at ${Math.round(d)} dpi. ` + (d > own * 1.02 ? `Your image has ${Math.round(own)} dpi, so this enlarges it without adding detail.` : d < own * .98 ? `Reduced from the image's ${Math.round(own)} dpi.` : 'No resampling.');
+    : `${w} × ${h} pixels at ${Math.round(d)} dpi. ` + (d > own * 1.02 ? `Your image has ${Math.round(own)} dpi, so this enlarges it without adding detail.` : d < own * .98 ? `Reduced from the image's ${Math.round(own)} dpi.` : art.scale < 1 ? 'This is less than the DPI set above, because very large images are reduced on opening.' : 'No resampling.');
 }
 function labels() {
   for (const i of ['bleed', 'soften', 'inset', 'offset', 'smooth', 'dx', 'dy']) $(i + 'O').textContent = num(i).toFixed(1) + ' mm';
   $('thresholdO').textContent = num('threshold') + '%';
   if (!art) return;
-  const dpi = Math.round(imageDpi());
-  $('dpi').textContent = `${Math.round(widthMm() * art.height / art.width)} mm tall, ${dpi} dpi. ` + (dpi < 150 ? 'This will look soft in print. Use a larger image or a smaller sticker.' : dpi < 250 ? 'Good enough for most stickers. 300 dpi is ideal.' : 'Sharp enough for print.');
+  const dpi = Math.round(sourcePx() / widthMm() * 25.4);
+  if ($('sizeBy').value === 'dpi') $('width').value = +widthMm().toFixed(1); else $('imgDpi').value = dpi;
+  $('dpi').textContent = `Set either one and the other follows. ${+widthMm().toFixed(1)} × ${+(widthMm() * art.height / art.width).toFixed(1)} mm. ` + (dpi < 150 ? 'This will look soft in print. Use a larger image or a smaller sticker.' : dpi < 250 ? 'Good enough for most stickers. 300 dpi is ideal.' : 'Sharp enough for print.');
   outLabel();
 }
 
@@ -51,11 +56,11 @@ async function load(url, title) {
   let k = Math.min(1, 8000 / Math.max(w, h), Math.sqrt(36e6 / (w * h)));
   if (/\.svg$/i.test(title)) k = 2400 / Math.max(w, h);
   const c = make(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))); ctxOf(c).drawImage(im, 0, 0, c.width, c.height);
-  use(c, title.replace(/\.[^.]+$/, '') || 'sticker');
+  use(c, title.replace(/\.[^.]+$/, '') || 'sticker', Math.min(1, k));
 }
-function use(c, title) {
+function use(c, title, scale = 1) {
   const t = trim(c); if (!t) return say('That image is completely transparent.');
-  art = t.canvas; name = title; res = null; zoom = 1; pan = [0, 0]; say('');
+  art = t.canvas; art.scale = scale; name = title; res = null; zoom = 1; pan = [0, 0]; say('');
   $('note').hidden = !t.opaque; $('noteText').textContent = 'This image has no transparent background, so the cut line follows its rectangle.';
   labels(); ask();
 }
@@ -67,7 +72,7 @@ function knock() {
   const go = i => { if (!seen[i]) { seen[i] = 1; if (ok(i)) st.push(i); } };
   for (let i = 0; i < w; i++) { go(i); go((h - 1) * w + i); } for (let i = 0; i < h; i++) { go(i * w); go(i * w + w - 1); }
   while (st.length) { const i = st.pop(), px = i % w; d[i * 4 + 3] = 0; if (px) go(i - 1); if (px < w - 1) go(i + 1); if (i >= w) go(i - w); if (i < w * (h - 1)) go(i + w); }
-  x.putImageData(im, 0, 0); use(c, name);
+  x.putImageData(im, 0, 0); use(c, name, art.scale);
 }
 
 // ---- Compute
@@ -178,6 +183,10 @@ $('bleedOn').onclick = () => { bleedOn = !bleedOn; $('bleedOn').setAttribute('ar
 
 // ---- Settings
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map(i => [i, get(i)])))); } catch {} };
+$('width').addEventListener('input', () => set('sizeBy', 'width'));
+$('imgDpi').addEventListener('input', () => set('sizeBy', 'dpi'));
+// On leaving a field, show the size really in use if the entry was empty or out of range.
+for (const i of ['width', 'imgDpi']) $(i).addEventListener('change', () => { if (!art) return; const mm = widthMm(); set('width', +mm.toFixed(1)); if (!byDpi() || mm === 5 || mm === 2000) set('imgDpi', Math.round(sourcePx() / mm * 25.4)); save(); });
 for (const i of fields) $(i).addEventListener('input', () => { labels(); save(); if (i === 'showLine' || i === 'dx' || i === 'dy') redraw(); else if (!['spot', 'pdfColor', 'outDpi', 'customDpi'].includes(i)) ask(); });
 $('reset').onclick = () => { for (const i of fields) set(i, defaults[i]); labels(); save(); ask(); };
 
